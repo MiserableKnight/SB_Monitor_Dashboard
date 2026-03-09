@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SB监控数据看板</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+</head>
+<body>
+    <nav class="navbar navbar-dark bg-dark">
+        <div class="container-fluid">
+            <span class="navbar-brand mb-0 h1">SB监控数据看板</span>
+        </div>
+    </nav>
+
+    <div class="container-fluid mt-4">
+        <!-- 总体统计卡片 -->
+        <div class="row mb-4">
+            <div class="col-md-12">
+                <h2>总体统计</h2>
+            </div>
+        </div>
+
+        <div class="row mb-4" id="total-stats">
+            <div class="col-md-3">
+                <div class="card text-white bg-primary">
+                    <div class="card-body">
+                        <h5 class="card-title">总SB数</h5>
+                        <p class="card-text display-4" id="total-sb">-</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card text-white bg-info">
+                    <div class="card-body">
+                        <h5 class="card-title">监控机型总数</h5>
+                        <p class="card-text display-4" id="total-aircraft">-</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-2">
+                <div class="card text-white bg-success">
+                    <div class="card-body">
+                        <h5 class="card-title">已完成</h5>
+                        <p class="card-text" id="total-completed">-</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-2">
+                <div class="card text-white bg-warning">
+                    <div class="card-body">
+                        <h5 class="card-title">即将到期</h5>
+                        <p class="card-text" id="total-soon-due">-</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-2">
+                <div class="card text-white bg-danger">
+                    <div class="card-body">
+                        <h5 class="card-title">已过期</h5>
+                        <p class="card-text" id="total-overdue">-</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 控制面板 -->
+        <div class="row mb-4">
+            <div class="col-md-12">
+                <div class="card">
+                    <div class="card-body">
+                        <h5 class="card-title">筛选条件</h5>
+                        <div class="row">
+                            <div class="col-md-4">
+                                <label for="threshold-input" class="form-label">到期阈值（剩余百分比%）</label>
+                                <input type="number" class="form-control" id="threshold-input" value="10" min="1" max="100" step="1">
+                            </div>
+                            <div class="col-md-4">
+                                <label for="type-select" class="form-label">类型筛选</label>
+                                <select class="form-select" id="type-select">
+                                    <option value="ALL">全部</option>
+                                    <option value="FH">FH（飞行小时）</option>
+                                    <option value="FC">FC（飞行循环）</option>
+                                    <option value="MO">MO（月数）</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4 d-flex align-items-end">
+                                <button class="btn btn-primary" id="apply-filter">应用筛选</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 图表区域 -->
+        <div class="row mb-4">
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-body">
+                        <h5 class="card-title">SB完成率分布</h5>
+                        <div id="completion-chart"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-body">
+                        <h5 class="card-title">SB类别分布</h5>
+                        <div id="category-chart"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SB详情表格 -->
+        <div class="row mb-4">
+            <div class="col-md-12">
+                <div class="card">
+                    <div class="card-body">
+                        <h5 class="card-title">SB详情列表</h5>
+                        <div class="table-responsive">
+                            <table class="table table-striped table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>序号</th>
+                                        <th>SB编号</th>
+                                        <th>SB名称</th>
+                                        <th>类别</th>
+                                        <th>完成期限</th>
+                                        <th>监控机型数</th>
+                                        <th>已完成</th>
+                                        <th>即将到期</th>
+                                        <th>已过期</th>
+                                        <th>完成率</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="sb-table-body">
+                                    <tr>
+                                        <td colspan="10" class="text-center">加载中...</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 即将到期飞机列表 -->
+        <div class="row mb-4">
+            <div class="col-md-12">
+                <div class="card">
+                    <div class="card-body">
+                        <h5 class="card-title">即将到期飞机列表</h5>
+                        <div class="table-responsive">
+                            <table class="table table-striped table-hover table-warning">
+                                <thead>
+                                    <tr>
+                                        <th>SB序号</th>
+                                        <th>SB编号</th>
+                                        <th>SB名称</th>
+                                        <th>运营人</th>
+                                        <th>机号</th>
+                                        <th>类型</th>
+                                        <th>当前值</th>
+                                        <th>限值</th>
+                                        <th>剩余</th>
+                                        <th>剩余百分比</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="soon-due-table-body">
+                                    <tr>
+                                        <td colspan="10" class="text-center">请选择筛选条件</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 公司统计 -->
+        <div class="row mb-4">
+            <div class="col-md-12">
+                <div class="card">
+                    <div class="card-body">
+                        <h5 class="card-title">公司统计</h5>
+                        <div id="company-tabs">
+                            <ul class="nav nav-tabs" id="company-tab-nav" role="tablist">
+                                <li class="nav-item">
+                                    <a class="nav-link active" data-bs-toggle="tab" href="#company-all">全部公司</a>
+                                </li>
+                            </ul>
+                            <div class="tab-content mt-3" id="company-tab-content">
+                                <div class="tab-pane fade show active" id="company-all">
+                                    <p>选择公司查看详情...</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <footer class="bg-light text-center py-3 mt-5">
+        <p class="text-muted">SB监控数据看板 &copy; 2026</p>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
